@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>मैदान दौड़</title>
+<meta name="claude:search" content="A simple 2D running and jumping game on an open field. The player moves a small character, jumps over rocks and collects coins with touch buttons or arrow keys.">
+<style>
+:root{color-scheme:light dark;--bg:#dff1ff;--fg:#14324a;--btn:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f2233;--fg:#e8f4ff;--btn:#23425c}}
+:root[data-theme="dark"]{--bg:#0f2233;--fg:#e8f4ff;--btn:#23425c}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;overflow:hidden}
+#top{display:flex;justify-content:space-between;padding:10px 14px;font-size:18px;font-weight:700}
+canvas{flex:1;min-height:0;width:100%;display:block}
+#pad{display:flex;gap:10px;padding:10px}
+button{flex:1;height:72px;font-size:24px;font-weight:700;border:2px solid var(--fg);border-radius:14px;background:var(--btn);color:var(--fg);touch-action:none}
+button:active{transform:scale(.95)}
+#j{flex:1.5}
+</style>
+</head>
+<body>
+<div id="top"><span id="s">सिक्के: 0</span><span>पत्थर से बचो</span></div>
+<canvas id="c" aria-label="गेम का मैदान"></canvas>
+<div id="pad">
+<button id="l" aria-label="बाएँ">◀</button>
+<button id="r" aria-label="दाएँ">▶</button>
+<button id="j">कूदो</button>
+</div>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),S=document.getElementById('s');
+let W,H,G;
+function size(){W=c.width=c.clientWidth;H=c.height=c.clientHeight;G=H*.78}
+addEventListener('resize',size);size();
+const k={l:0,r:0};
+let x=0,y=0,vy=0,face=1,step=0,score=0,hit=0;
+const rocks=[],coins=[];
+for(let i=1;i<=300;i++){rocks.push(i*330+Math.random()*120);coins.push({x:i*330-150,h:40+Math.random()*80,got:0})}
+function jump(){if(y<=0)vy=620}
+for(const id of ['l','r','j']){
+ const b=document.getElementById(id);
+ b.onpointerdown=e=>{e.preventDefault();id=='j'?jump():k[id]=1};
+ b.onpointerup=b.onpointercancel=b.onpointerleave=()=>k[id]=0;
+ b.oncontextmenu=e=>e.preventDefault();
+}
+const keys={ArrowLeft:'l',ArrowRight:'r'};
+addEventListener('keydown',e=>{if(keys[e.key])k[keys[e.key]]=1;if(e.key==' '||e.key=='ArrowUp'){e.preventDefault();jump()}});
+addEventListener('keyup',e=>{if(keys[e.key])k[keys[e.key]]=0});
+function R(a,b,w,h,col){g.fillStyle=col;g.fillRect(a,b,w,h)}
+function O(a,b,r,col){g.fillStyle=col;g.beginPath();g.arc(a,b,r,0,7);g.fill()}
+function line(a,b,d,e){g.beginPath();g.moveTo(a,b);g.lineTo(d,e);g.stroke()}
+let last=0;
+function loop(t){
+ const d=Math.min((t-last)/1000,.033);last=t;
+ const m=k.r-k.l;
+ if(m){face=m;x=Math.max(0,x+m*240*d);step+=d*14}
+ vy-=1600*d;y=Math.max(0,y+vy*d);if(y==0&&vy<0)vy=0;
+ hit=Math.max(0,hit-d);
+ for(const r of rocks)if(Math.abs(r-x)<22&&y<24&&!hit){hit=1;score=Math.max(0,score-3);x=Math.max(0,r-70)}
+ for(const o of coins)if(!o.got&&Math.abs(o.x-x)<24&&Math.abs(y+35-o.h)<40){o.got=1;score++}
+ S.textContent='सिक्के: '+score;
+ const cam=x-W*.3;
+ R(0,0,W,H,'#8fd3ff');
+ O(W-50,50,26,'#ffd83d');
+ for(let i=-1;i<W/220+2;i++){const h=i*220-((cam*.3)%220);O(h,G+50,130,'#8ccf7e')}
+ R(0,G,W,H-G,'#4c9a3f');
+ for(let i=-1;i<W/60+2;i++){const h=i*60-(cam%60);R(h,G+14,6,10,'#397a30');R(h+30,G+40,6,10,'#397a30')}
+ for(const r of rocks){const a=r-cam;if(a>-30&&a<W+30){R(a-16,G-18,32,18,'#6b6f75');O(a,G-18,11,'#6b6f75')}}
+ for(const o of coins){const a=o.x-cam;if(!o.got&&a>-20&&a<W+20){O(a,G-o.h,10,'#e8a400');O(a,G-o.h,6,'#ffe066')}}
+ const px=x-cam,f=G-y,sw=y>0?10:m?Math.sin(step)*12:5;
+ g.lineWidth=6;g.lineCap='round';g.strokeStyle='#23324d';
+ line(px,f-24,px-sw,f-3);line(px,f-24,px+sw,f-3);
+ g.strokeStyle=hit>0?'#999':'#e2483d';g.lineWidth=12;line(px,f-26,px,f-46);
+ g.strokeStyle='#c98a5e';g.lineWidth=5;line(px,f-44,px-sw,f-28);line(px,f-44,px+sw,f-28);
+ O(px,f-60,11,'#c98a5e');O(px+face*5,f-62,2,'#000');
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+
